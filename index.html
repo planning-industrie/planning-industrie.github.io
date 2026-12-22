@@ -313,7 +313,7 @@ nav .nb{position:static;margin-left:2px}
 .dtop{background:var(--band);color:#fff;margin:-16px -16px 0;padding:16px 16px 14px}.dtop h3{margin:0}@media(min-width:1000px){.dtop h3{font-size:26px}}
 .dnt{background:light-dark(#fff6d6,#3a3105);border-left:5px solid #f0b400;border-radius:8px;padding:9px 12px;margin:8px 0 0;font-size:17px;font-weight:600;line-height:1.35}.dpart>.dtag{display:table;margin-bottom:7px}
 #sh.open:has(.dtop) .veil{background:rgba(5,20,25,.72)}#sh.open:has(.dtop) .sheet{box-shadow:0 0 0 2px light-dark(#121417,#5d7782),0 18px 50px rgba(0,0,0,.45)}
-main.t-moi,main.t-equipe{touch-action:pan-y pinch-zoom}
+main.t-moi,main.t-equipe{touch-action:pan-y pinch-zoom;overflow-x:clip}
 </style>
 </head>
 <body>
@@ -550,7 +550,9 @@ function jumpSheet(){
 }
 const zoomLv=()=>{try{return +localStorage.getItem(STORE+'-zoom')||1}catch(x){return 1}};
 function applyZoom(){requestAnimationFrame(setStk);document.documentElement.style.zoom=matchMedia('(min-width:1000px)').matches&&zoomLv()!==1?zoomLv():'';fitCells()}
-function setStk(){const t=document.querySelector('.top'),n=document.querySelector('nav');let h=t?t.getBoundingClientRect().height:64;if(n&&matchMedia('(min-width:1000px)').matches)h+=n.getBoundingClientRect().height;document.documentElement.style.setProperty('--stk',Math.round(h)+'px')}
+// Hauteur du bandeau (et des onglets sur PC), ramenée à l'échelle de la page : avec les loupes − et +, elle était comptée deux fois et la barre de semaine se décalait
+function setStk(){const H=s=>{const e=document.querySelector(s);return e?e.getBoundingClientRect().height:0},p=document.createElement('div');p.style.cssText='position:absolute;visibility:hidden;width:1px;height:100px';document.body.appendChild(p);const z=p.getBoundingClientRect().height/100||1;p.remove();
+  const h=(H('.top')||64*z)+(matchMedia('(min-width:1000px)').matches?H('nav'):0);document.documentElement.style.setProperty('--stk',Math.floor(h/z)+'px')}
 // Balayage : la semaine suit le doigt, puis glisse. La barre de semaine reste en place, seul le contenu bouge
 (function(){let x0=0,y0=0,t0=0,ok=false,lock=false,dx=0,raf=0,busy=false,seq=0;
  const scrollsX=el=>{for(;el&&el!==document.body;el=el.parentElement){if(el.scrollWidth>el.clientWidth+2&&/(auto|scroll)/.test(getComputedStyle(el).overflowX))return true}return false};
@@ -905,7 +907,16 @@ function vReglages(){
     <div class="duo"><button class="btn ghost" data-act="bk">Copier la sauvegarde</button><button class="btn ghost" data-act="rs">Restaurer</button></div><div id="bkbox"></div>
 </div>`;
 }
-function render(){
+// Après un changement de semaine ou un enregistrement, la grille reste au même endroit de l'écran.
+// Si la nouvelle semaine est plus courte, la page garde assez de hauteur pour ne pas être renvoyée en haut
+let lastTab='';
+function keepPlace(){const y=scrollY,g=document.querySelector('.gridcard'),r=g&&g.getBoundingClientRect();return {y,g:r&&r.top<innerHeight*.9?r.top:null}}
+function putPlace(p){const m=document.querySelector('main'),n=document.querySelector('.gridcard');if(!m||p.y<2)return;
+  const mr=m.getBoundingClientRect(),base=scrollY,want=Math.max(0,p.g!=null&&n?base+n.getBoundingClientRect().top-p.g:p.y),miss=want+innerHeight-(mr.bottom+base);
+  if(miss>0)m.style.minHeight=Math.ceil(m.offsetHeight+(miss+2)/(mr.height/m.offsetHeight||1))+'px';
+  if(Math.abs(scrollY-want)>.5)scrollTo(0,want)}
+function render(){const same=S.user&&S.tab===lastTab&&document.querySelector('main'),at=same?keepPlace():null;lastTab=S.user?S.tab:'';render0();if(at&&S.user)putPlace(at)}
+function render0(){
   const app=document.getElementById('app');
   if(!BOOTED){app.innerHTML=`<div class="top"><h1>Planning Industrie</h1></div><div class="login"><p class="demo">Chargement…</p></div>`;return}
   if(S.user){let ch=false;DB.reqs.forEach(r=>{if(r.pendRev&&(isAdmin()||S.user.n===r.was)){rfRevert(r,r.was);delete r.pendRev;ch=true}});if(ch)save()}

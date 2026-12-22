@@ -313,6 +313,7 @@ nav .nb{position:static;margin-left:2px}
 .dtop{background:var(--band);color:#fff;margin:-16px -16px 0;padding:16px 16px 14px}.dtop h3{margin:0}@media(min-width:1000px){.dtop h3{font-size:26px}}
 .dnt{background:light-dark(#fff6d6,#3a3105);border-left:5px solid #f0b400;border-radius:8px;padding:9px 12px;margin:8px 0 0;font-size:17px;font-weight:600;line-height:1.35}.dpart>.dtag{display:table;margin-bottom:7px}
 #sh.open:has(.dtop) .veil{background:rgba(5,20,25,.72)}#sh.open:has(.dtop) .sheet{box-shadow:0 0 0 2px light-dark(#121417,#5d7782),0 18px 50px rgba(0,0,0,.45)}
+main.t-moi,main.t-equipe{touch-action:pan-y pinch-zoom}
 </style>
 </head>
 <body>
@@ -550,10 +551,27 @@ function jumpSheet(){
 const zoomLv=()=>{try{return +localStorage.getItem(STORE+'-zoom')||1}catch(x){return 1}};
 function applyZoom(){requestAnimationFrame(setStk);document.documentElement.style.zoom=matchMedia('(min-width:1000px)').matches&&zoomLv()!==1?zoomLv():'';fitCells()}
 function setStk(){const t=document.querySelector('.top'),n=document.querySelector('nav');let h=t?t.getBoundingClientRect().height:64;if(n&&matchMedia('(min-width:1000px)').matches)h+=n.getBoundingClientRect().height;document.documentElement.style.setProperty('--stk',Math.round(h)+'px')}
-(function(){let x0=0,y0=0,ok=false;
+// Balayage : la semaine suit le doigt, puis glisse. La barre de semaine reste en place, seul le contenu bouge
+(function(){let x0=0,y0=0,t0=0,ok=false,lock=false,dx=0,raf=0,busy=false,seq=0;
  const scrollsX=el=>{for(;el&&el!==document.body;el=el.parentElement){if(el.scrollWidth>el.clientWidth+2&&/(auto|scroll)/.test(getComputedStyle(el).overflowX))return true}return false};
- addEventListener('touchstart',e=>{const t=e.touches[0];ok=e.touches.length===1&&!!S.user&&(S.tab==='moi'||S.tab==='equipe')&&!document.querySelector('#sh.open,.open .veil')&&!e.target.closest('input,textarea,select,.sheet,nav,.top')&&!scrollsX(e.target);x0=t.clientX;y0=t.clientY},{passive:true});
- addEventListener('touchend',e=>{if(!ok)return;ok=false;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.8)return;const m=document.querySelector('main');S.off+=dx<0?1:-1;render();const n=document.querySelector('main');if(n&&n.animate)n.animate([{transform:`translateX(${dx<0?40:-40}px)`,opacity:.4},{transform:'none',opacity:1}],{duration:180,easing:'ease-out'})},{passive:true});
+ const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+ const parts=()=>[...document.querySelectorAll('main>*:not(.weeknav):not(.wkh)')];
+ const put=(x,o,ms,ease)=>parts().forEach(e=>{e.style.transition=ms?`transform ${ms}ms ${ease},opacity ${ms}ms linear`:'none';e.style.transform=x?`translate3d(${x}px,0,0)`:'translate3d(0,0,0)';e.style.opacity=o});
+ const clean=()=>parts().forEach(e=>{e.style.transition=e.style.transform=e.style.opacity=''});
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const back=async()=>{if(calm()){clean();return}const q=++seq;put(0,1,180,'ease-out');await wait(190);if(q===seq)clean()};
+ const go=async dir=>{const q=++seq;busy=true;const W=innerWidth;try{
+  if(calm()){S.off+=dir;render();return}
+  put(-dir*W*.6,0,110,'ease-in');await wait(115);
+  if(!S.user||(S.tab!=='moi'&&S.tab!=='equipe'))return;
+  S.off+=dir;render();fitSegs();put(dir*W*.35,0,0);document.querySelector('main').getBoundingClientRect();
+  await new Promise(r=>{requestAnimationFrame(r);setTimeout(r,60)});put(0,1,200,'cubic-bezier(.2,.8,.3,1)');busy=false;await wait(210)}finally{if(q===seq){busy=false;clean()}}};
+ addEventListener('touchstart',e=>{if(lock){lock=false;cancelAnimationFrame(raf);back()}const t=e.touches[0];ok=!busy&&e.touches.length===1&&!!S.user&&(S.tab==='moi'||S.tab==='equipe')&&!document.querySelector('#sh.open,.open .veil')&&!e.target.closest('input,textarea,select,.sheet,nav,.top')&&!scrollsX(e.target);x0=t.clientX;y0=t.clientY;t0=e.timeStamp;dx=0},{passive:true});
+ addEventListener('touchmove',e=>{if(!ok)return;const t=e.touches[0],X=t.clientX-x0,Y=t.clientY-y0;
+  if(!lock){if(Math.abs(X)<8&&Math.abs(Y)<8)return;if(Math.abs(X)<Math.abs(Y)*1.2){ok=false;return}lock=true;seq++;x0+=X;t0=e.timeStamp;dx=0;return}
+  dx=X;if(e.cancelable)e.preventDefault();if(calm())return;cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{if(lock)put(dx,1-Math.min(.5,Math.abs(dx)/innerWidth*.6),0)})},{passive:false});
+ const end=e=>{if(!lock){ok=false;return}ok=lock=false;cancelAnimationFrame(raf);const v=Math.abs(dx)/Math.max(1,e.timeStamp-t0);if(e.type==='touchend'&&(Math.abs(dx)>60||(Math.abs(dx)>25&&v>.4)))go(dx<0?1:-1);else back()};
+ addEventListener('touchend',end,{passive:true});addEventListener('touchcancel',end,{passive:true});
 })();
 addEventListener('scroll',()=>{const on=scrollY>90;if(document.body.classList.contains('scrolled')!==on)document.body.classList.toggle('scrolled',on)},{passive:true});
 let rzW=innerWidth;

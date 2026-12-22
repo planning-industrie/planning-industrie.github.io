@@ -54,11 +54,13 @@ main.nonav{padding-bottom:30px}
 .seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;margin-bottom:12px}
 .seg button{flex:1;border:0;background:none;border-radius:9px;min-height:42px;font-weight:600;color:var(--mute)}
 .seg button.on{background:var(--band);color:#fff}
-.weeknav{display:flex;align-items:center;gap:8px;margin:0 -2px 12px;padding:4px 2px;position:sticky;top:var(--stk,64px);z-index:4;background:var(--bg);transition:padding .15s}
-.scrolled .weeknav{box-shadow:0 6px 10px -8px rgba(0,0,0,.35)}.scrolled .weeknav button{height:42px}.scrolled .weeknav .wkl{min-height:42px;font-size:20px;padding:3px 8px}.scrolled .weeknav .wkl small{display:none}
-.weeknav button{width:48px;height:64px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:22px}
+.weeknav{display:flex;align-items:center;gap:8px;margin:0 -2px 12px;padding:4px 2px;position:sticky;top:var(--stk,64px);z-index:4;background:var(--bg)}
+.scrolled .weeknav{box-shadow:0 6px 10px -8px rgba(0,0,0,.35)}
+/* La barre garde toujours la même hauteur : la ligne d'aide est en dessous et défile avec la page */
+.wkh{font:500 13px/1.2 Barlow,sans-serif;color:var(--mute);text-align:center;margin:-8px 0 12px;cursor:pointer}
+.weeknav button{width:48px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:22px}
 .weeknav div{flex:1;text-align:center;font:700 22px/1.1 "Barlow Condensed",sans-serif}
-.wkl{flex:1;border:1px solid var(--line);background:var(--panel);border-radius:12px;min-height:64px;padding:6px 8px;text-align:center;font:700 25px/1.1 "Barlow Condensed",sans-serif}
+.wkl{flex:1;border:1px solid var(--line);background:var(--panel);border-radius:12px;min-height:48px;padding:3px 8px;text-align:center;font:700 23px/1.1 "Barlow Condensed",sans-serif}
 .wkl b{color:light-dark(#2563EB,#60A5FA)}.wkl small{display:block;font:500 12px Barlow,sans-serif;color:var(--mute)}
 .weeknav small{display:block;font:500 13px Barlow,sans-serif;color:var(--mute)}
 .row{display:grid;grid-template-columns:minmax(0,4.6em) minmax(0,1fr) minmax(0,1fr);align-items:center;gap:8px;padding:8px 6px;border-bottom:1px solid var(--line)}
@@ -307,6 +309,10 @@ nav .nb{position:static;margin-left:2px}
 .gl.big{--hh:62px}.gl col.hl{width:2.1em}.gl.big th.hlab{padding:0 2px 0 0;height:calc(var(--hh) + 8px)}.gl.big .hf.t:not(.hsplit),.gl.big .hf.b:not(.hsplit){white-space:normal;line-height:1.1;overflow-wrap:normal}.gl.big th.hlab span{writing-mode:horizontal-tb;transform:none;width:auto;font:600 14px/1.1 "Barlow Condensed",Barlow,sans-serif;letter-spacing:0;text-align:center}
 .gl.big tr.hm .hf,.gl.big tr.ha .hf,.gl.big .hf.hstack{min-height:var(--hh)}.gl.big td[rowspan] .hf.j,.gl.big td[rowspan] .hf.fer{min-height:calc(var(--hh)*2 + 8px)}
 @media(min-width:1000px){.gl col.hl{width:3.4em}.gl.big th.hlab span{font-size:16px}}
+.dpart{margin:12px 0}.dpart .hd{margin-bottom:4px}.dpart>.chip{font-size:17px;padding:11px 12px}.dnt{white-space:pre-line;overflow-wrap:anywhere;margin:6px 2px 0}.dhrs{display:grid;grid-template-columns:5.6em minmax(0,1fr);gap:8px 6px}.dhrs>span{font-weight:600;font-size:14px;padding-top:9px;white-space:nowrap}.dwh{display:block;font-size:12px;opacity:.8}
+.dtop{background:var(--band);color:#fff;margin:-16px -16px 0;padding:16px 16px 14px}.dtop h3{margin:0}@media(min-width:1000px){.dtop h3{font-size:26px}}
+.dnt{background:light-dark(#fff6d6,#3a3105);border-left:5px solid #f0b400;border-radius:8px;padding:9px 12px;margin:8px 0 0;font-size:17px;font-weight:600;line-height:1.35}.dpart>.dtag{display:table;margin-bottom:7px}
+#sh.open:has(.dtop) .veil{background:rgba(5,20,25,.72)}#sh.open:has(.dtop) .sheet{box-shadow:0 0 0 2px light-dark(#121417,#5d7782),0 18px 50px rgba(0,0,0,.45)}
 </style>
 </head>
 <body>
@@ -535,7 +541,7 @@ const isoWeek=d=>{const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDa
 const dd=d=>String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');
 function weekNav(){const m=monday(S.off),f=new Date(m);f.setDate(f.getDate()+4);
   const rel=S.off===0?'cette semaine':S.off===1?'semaine prochaine':S.off===-1?'semaine dernière':S.off>0?'dans '+S.off+' semaines':'il y a '+(-S.off)+' semaines';
-  return `<div class="weeknav"><button data-act="wk" data-v="-1" aria-label="Semaine précédente">‹</button><button class="wkl" data-act="jump" aria-label="Choisir une date"><span><b>S${isoWeek(m)}</b> du ${dd(m)} au ${dd(f)}</span><small>${rel} · toucher pour changer</small></button><button data-act="wk" data-v="1" aria-label="Semaine suivante">›</button></div>`}
+  return `<div class="weeknav"><button data-act="wk" data-v="-1" aria-label="Semaine précédente">‹</button><button class="wkl" data-act="jump" aria-label="Choisir une date"><span><b>S${isoWeek(m)}</b> du ${dd(m)} au ${dd(f)}</span></button><button data-act="wk" data-v="1" aria-label="Semaine suivante">›</button></div><div class="wkh" data-act="jump">${rel} · toucher pour changer</div>`}
 function jumpSheet(){
   openSheet(`<h3>Aller à une semaine</h3><form id="jf"><label for="jd">Date</label><input type="date" id="jd" value="${isoD(monday(S.off))}" required>
   <button class="btn" style="margin-top:14px">Afficher cette semaine</button></form><button class="btn ghost" data-act="jtoday">Revenir à cette semaine</button>`);
@@ -550,7 +556,8 @@ function setStk(){const t=document.querySelector('.top'),n=document.querySelecto
  addEventListener('touchend',e=>{if(!ok)return;ok=false;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.8)return;const m=document.querySelector('main');S.off+=dx<0?1:-1;render();const n=document.querySelector('main');if(n&&n.animate)n.animate([{transform:`translateX(${dx<0?40:-40}px)`,opacity:.4},{transform:'none',opacity:1}],{duration:180,easing:'ease-out'})},{passive:true});
 })();
 addEventListener('scroll',()=>{const on=scrollY>90;if(document.body.classList.contains('scrolled')!==on)document.body.classList.toggle('scrolled',on)},{passive:true});
-addEventListener('resize',()=>{setStk();if(!window.__zr){window.__zr=1;requestAnimationFrame(()=>{window.__zr=0;applyZoom()})}});
+let rzW=innerWidth;
+addEventListener('resize',()=>{if(innerWidth===rzW)return;rzW=innerWidth;setStk();if(!window.__zr){window.__zr=1;requestAnimationFrame(()=>{window.__zr=0;applyZoom()})}});
 applyZoom();
 function astOf(k){const a=DB.ast[k]||[],x=a[2]&&typeof a[2]==='object'?a[2]:null;
   const f=x&&x.f?new Date(x.f+'T12:00:00'):dayDate(k,3),t=x&&x.t?new Date(x.t+'T12:00:00'):dayDate(k,10);
@@ -569,7 +576,7 @@ function vMoi(){
   const empty=[...Array(10).keys()].filter(s=>isEmptySlot(k,t,s)).length;
   const det=[];for(let i=0;i<5;i++){if(ferie(k,i))continue;const fz=fused(k,t,i);[0,1].forEach(h=>{if(fz&&h)return;const s=i*2+h,n=noteOf(k,t,s),r=rfIn(k,t,s),o=rfOut(k,t,s),xc=!o&&rfX(k,t,s),hv=hrsOf(k,t,i),hz=hv&&linesH(hv,h).length?linesH(hv,h).map(runTxt).join(' · '):'';if(n||r||o||xc||hz){const p=det[det.length-1];if(h===1&&p&&p.i===i&&p.h===0&&p.n===n&&p.r===r&&p.o===o&&p.xc===xc&&!hz&&!p.hz){p.h=2;return}det.push({i,h:fz?2:h,s,n,r,o,xc,hz})}})}
   return weekNav()+astCard()+(isAbsOnly(t)?`<div class="card">Ta ligne sert uniquement à indiquer tes absences.</div>`:`<div class="card ${empty?'warn':'ok'} stat"><span>${empty?`${empty} créneau${empty>1?'x':''} à remplir`:'Ta semaine est complète'}</span>${empty?`<button class="mini" data-act="copy">Recopier la semaine dernière</button>`:''}</div>`)+
-  `<p class="demo" style="margin:0 2px 6px">Touche une case pour la modifier.</p>`+gridHTML(k,wd,[t],true)+
+  `<p class="demo" style="margin:0 2px 6px">Touche une case pour lire le détail ou la modifier.</p>`+gridHTML(k,wd,[t],true)+
   `<div class="lgrow"><button class="lgb" data-act="legend">Légende</button>${!ferie(k,MEET.day)?(()=>{const m=meetOf(k,t);return `<button class="mtp ${m.st}" data-act="meet">Réunion jeu. ${dayDate(k,MEET.day).getDate()} · ${MEET.time} · <b>${m.st==='yes'?'Présent':m.st==='no'?'Absent':esc(m.why)}</b></button>`})():''}</div>
   <div class="duo">${isAbsOnly(t)?'':'<button class="btn ghost" data-act="reqnew">Demander un renfort</button>'}<button class="btn ghost" data-act="cp">Prévenir d'une absence</button></div>
   ${det.length?`<div class="card"><b>Détails de la semaine</b>${det.map(x=>`<button class="detl" data-act="dinfo" data-t="${TECHS().indexOf(t)}" data-s="${x.s}"${x.h===2?' data-j="1"':''}><span class="dtags"><span class="dtag">${DAYS[x.i]} ${dayDate(k,x.i).getDate()} · ${x.h===2?'Journée':x.h?'Après-midi':'Matin'}</span>${wd[t][x.s]?chip(wd[t][x.s]):''}</span>${x.r?`<span class="${rfCls(x.r)}">${esc(rfTxt(x.r))}${x.r.note?' – '+esc(cut(x.r.note,60)):''}</span>`:''}${x.xc?`<span class="rfx">${esc(rfXTxt(x.xc))}</span>`:''}${x.o?`<span class="rfok">${esc(rfGo(x.o))}${x.o.note?' – '+esc(cut(x.o.note,60)):''}</span>`:''}${x.hz?`<span class="hz">⏱ ${esc(x.hz)}</span>`:''}${x.n?`<span class="pl">${esc(x.n)}</span>`:''}</button>`).join('')}</div>`:''}
@@ -915,7 +922,8 @@ function fitCells(){setTimeout(fitSegs,0);document.querySelectorAll('.gl .hf').f
   const over=()=>el.scrollWidth>el.clientWidth+1||(el.classList.contains('j')&&el.scrollHeight>el.clientHeight+1);
   while(over()&&f>min){f-=.5;el.style.fontSize=f+'px'}})}
 try{document.fonts.ready.then(()=>{fitCells();fitTags()})}catch(x){}
-addEventListener('resize',()=>{clearTimeout(window.__ft);window.__ft=setTimeout(fitCells,150)});
+let ftW=innerWidth;
+addEventListener('resize',()=>{if(innerWidth===ftW)return;ftW=innerWidth;clearTimeout(window.__ft);window.__ft=setTimeout(fitCells,150)});
 const ICON={moi:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
 equipe:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 10h18M9 10v11M15 10v11"/></svg>',
 rf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.6 3.5-5.5 6.5-5.5s5.5 1.9 6.5 5.5M18 8v6M15 11h6"/></svg>',
@@ -944,11 +952,10 @@ function cellSheet(ti,s,j){lastCell=[ti,s,j];
   cur={off:S.off,t,i};pend=[line[i*2],line[i*2+1]];also=new Set();
   scope=(j||(!pend[0]&&!pend[1]))?2:(s&1);
   o0=[...pend];on0=[noteOf(k,t,i*2),noteOf(k,t,i*2+1)];pn=[...on0];nsh=-1;
-  const nro=on0[0]===on0[1]?(on0[0]?`<div class="notebox">${esc(on0[0])}</div>`:''):[0,1].filter(h=>on0[h]).map(h=>`<div class="notebox"><b>${h?'Après-midi':'Matin'} :</b> ${esc(on0[h])}</div>`).join(''),lm=lastMod(k,t,s);
+  const lm=lastMod(k,t,s);
   const head=`<h3>${esc(t)} · ${DAYS[i]} ${dm(dayDate(k,i))}</h3>`,hv=hrsOf(k,t,i);
   const rq=rfIn(k,t,i*2)||rfIn(k,t,i*2+1),ro=rfOut(k,t,i*2)||rfOut(k,t,i*2+1);
   const last=(rq?`<div class="notebox ${rq.status==='done'?'rfokbox':'rfbox'}">${esc(rfTxt(rq))}${rq.note?' · '+esc(rq.note):''}${isAdmin()&&rq.status==='open'?`<button class="btn" style="margin-top:10px;background:#e8771a" data-act="req" data-id="${rq.id}">Choisir qui envoyer</button>`:''}${isAdmin()&&rq.status==='done'?`<button class="btn ghost" style="margin-top:10px" data-act="req" data-id="${rq.id}">Modifier le renfort</button>`:''}${!isAdmin()&&rq.by===S.user.n?`<button class="btn ghost" style="margin-top:10px" data-act="rfcancel" data-id="${rq.id}">Annuler ma demande</button>`:''}</div>`:'')+(!ro&&(rfX(k,t,i*2)||rfX(k,t,i*2+1))?`<div class="notebox rfxbox">${esc(rfXTxt(rfX(k,t,i*2)||rfX(k,t,i*2+1)))}</div>`:'')+(ro?`<div class="notebox rfokbox">${esc(rfGo(ro))}${ro.note?'<br>'+esc(ro.note):''}${isAdmin()?`<button class="btn ghost" style="margin-top:10px" data-act="req" data-id="${ro.id}">Modifier le renfort</button>`:''}</div>`:'')+(lm?`<p class="last">Modifié par ${esc(lm.who)}, ${stamp(lm.at)}</p>`:'');
-  if(!can(t)){openSheet(head+`<div class="pend"><div><small>Matin</small>${chip(pend[0],'Vide')}</div><div><small>Après-midi</small>${chip(pend[1],'Vide')}</div></div>${hv?`<div class="notebox"><b>⏱ Heure par heure</b>${hrsHTML(hv)}</div>`:''}${nro}${last}<button class="btn ghost" style="margin-top:16px" data-act="close">Fermer</button>`);return}
   const opt=x=>`<button type="button" class="opt" data-act="choose" data-v="${esc(x)}">${chip(x)}</button>`;
   openSheet(head+last+(hv?`<div class="hbox"><div class="srow"><b>⏱ Découpé à l'heure</b><button type="button" class="lnk" data-act="hrs" data-t="${ti}" data-i="${i}">Modifier</button></div>${hrsHTML(hv)}<p class="demo" style="margin:4px 0 0">Si tu changes le matin ou l'après-midi ci-dessous, le découpage est retiré.</p></div>`:'')+`
   <div class="seg" style="margin-top:10px">${['Matin','Après-midi','Journée'].map((l,x)=>`<button type="button" data-act="scope" data-v="${x}">${l}</button>`).join('')}</div>
@@ -1115,16 +1122,19 @@ function coverSheet(site,s){
   ${(c.st==='gap'||c.st==='unk')&&isAdmin()?`<label>Ou qui envoyer ?</label>${pickPeople(site,[s],k,'send',`data-site="${esc(site)}" data-s="${s}"`)}`:''}
   <button class="btn ghost" style="margin-top:14px" data-act="close">Fermer</button>`);
 }
-function infoSheet(ti,s,j){
-  const t=TECHS()[ti],k=key(S.off),i=s>>1,l=week(S.off)[t],hs=j?[0,1]:[s&1];
-  const rows=hs.map(h=>{const sl=i*2+h,r=rfIn(k,t,sl),o=rfOut(k,t,sl),n=noteOf(k,t,sl);return {h,v:l[sl],r,o,n}});
-  const one=j||rows.length===1;
-  openSheet(`<h3>${DAYS[i]} ${dm(dayDate(k,i))}</h3><div class="demo">${j?'Journée':s&1?'Après-midi':'Matin'}</div>
-  ${(one?[rows[0]]:rows).map(x=>`<div style="margin:8px 0">${chip(x.v,'Vide')}</div>
-    ${x.r?`<div class="notebox ${x.r.status==='done'?'rfokbox':'rfbox'}">${esc(rfTxt(x.r))}${x.r.note?'<br><span style="font-weight:400">'+esc(x.r.note)+'</span>':''}</div>`:''}
-    ${x.o?`<div class="notebox rfokbox">Renfort sur ${esc(label(x.o.site))} · demandé par ${esc(short(x.o.by))}${x.o.note?'<br><span style="font-weight:400">'+esc(x.o.note)+'</span>':''}${t===S.user.n&&canCal()&&x.o!==(rows[0]!==x&&rows[0].o)?'<br>'+calBtn(x.o):''}</div>`:''}
-    ${(()=>{const hv=hrsOf(k,t,i);return hv&&linesH(hv,x.h).length?`<div class="notebox"><b>⏱ Heure par heure</b>${runRows(hv,x.h)}</div>`:''})()}${x.n?`<div class="notebox">${esc(x.n)}</div>`:''}`).join('')}
-  <div class="duo" style="margin-top:14px"><button class="btn ghost" data-act="close">Fermer</button>${can(t)?`<button class="btn ghost" data-act="cell" data-t="${ti}" data-s="${s}"${j?' data-j="1"':''}>Modifier la journée</button>`:''}</div>`);
+// Fiche à lire : toute la journée d'un coup, sans rien pouvoir changer par erreur. « Modifier » ouvre la saisie.
+function daySheet(ti,s,j){lastCell=[ti,s,j];
+  const t=TECHS()[ti],k=key(S.off),i=s>>1,l=week(S.off)[t],hv=hrsOf(k,t,i),fz=fused(k,t,i)||(!l[i*2]&&!l[i*2+1]&&noteOf(k,t,i*2)===noteOf(k,t,i*2+1)),me=S.user.n;
+  const part=h=>{const n=noteOf(k,t,i*2+h),L=hv?linesH(hv,h):[];
+    return `<div class="dpart"><div class="dtag">${fz?'Journée':h?'Après-midi':'Matin'}</div>${L.length?`<div class="dhrs">${L.map(x=>`<span>${tm(x.a)}–${tm(x.b)}</span><div>${chip(x.v)}${x.n?`<div class="dnt">${esc(x.n)}</div>`:''}</div>`).join('')}</div>`:chip(l[i*2+h],'Vide')}${n?`<div class="dnt">${esc(n)}</div>`:''}</div>`};
+  const uniq=f=>[...new Set([f(k,t,i*2),f(k,t,i*2+1)].filter(Boolean))],wh=r=>fz?'':`<small class="dwh">${r.slots.length>1?'Journée':r.slots[0]&1?'Après-midi':'Matin'}</small>`,nt=r=>r.note?`<div style="font-weight:400">${esc(r.note)}</div>`:'',bt=(a,r,x,c)=>`<button class="btn ${c||'ghost'}" style="margin:10px 0 0${c?';background:#e8771a':''}" data-act="${a}" data-id="${r.id}">${x}</button>`;
+  const ro=uniq(rfOut),rx=uniq(rfX).filter(r=>!r.slots.some(x=>rfOut(k,t,x)));
+  const rf=uniq(rfIn).map(r=>`<div class="notebox ${r.status==='done'?'rfokbox':'rfbox'}">${wh(r)}${esc(rfTxt(r))}${nt(r)}${isAdmin()?(r.status==='open'?bt('req',r,'Choisir qui envoyer',' '):bt('req',r,'Modifier le renfort')):r.by===me?bt('rfcancel',r,'Annuler ma demande'):''}</div>`).join('')
+    +ro.map(r=>`<div class="notebox rfokbox">${wh(r)}${esc(rfGo(r))}${nt(r)}${t===me&&canCal()?`<div style="margin-top:8px">${calBtn(r)}</div>`:''}${isAdmin()?bt('req',r,'Modifier le renfort'):''}</div>`).join('')
+    +rx.map(r=>`<div class="notebox rfxbox">${wh(r)}${esc(rfXTxt(r))}</div>`).join('');
+  const lm=[lastMod(k,t,i*2),lastMod(k,t,i*2+1)].filter(Boolean).sort((a,b)=>b.at-a.at)[0];
+  openSheet(`<div class="dtop"><h3>${esc(t)} · ${DAYS[i]} ${dm(dayDate(k,i))}</h3></div>${part(0)}${fz?'':part(1)}${rf}${lm?`<p class="last">Modifié par ${esc(lm.who)}, ${stamp(lm.at)}</p>`:''}
+  <div class="duo sfoot">${can(t)&&(l[i*2]||l[i*2+1])?`<button class="btn ghost" data-act="dclr" data-t="${ti}" data-i="${i}">Vider la journée</button>`:'<button class="btn ghost" data-act="close">Fermer</button>'}${can(t)?`<button class="btn" data-act="edit" data-t="${ti}" data-s="${s}"${j?' data-j="1"':''}>Modifier</button>`:''}</div>`);
 }
 function legendSheet(){
   const it=(html,txt)=>`<div class="lgi">${html}<span>${txt}</span></div>`;
@@ -1270,13 +1280,17 @@ document.addEventListener('click',e=>{
   case 'meetlist':meetList();break;
   case 'meetyes':{const k=key(S.off);DB.meet=DB.meet||{};const had=DB.meet[k+'|'+S.user.n];delete DB.meet[k+'|'+S.user.n];if(had)DB.hist.unshift({at:Date.now(),who:S.user.n,t:S.user.n,wk:k,s:MEET.day*2,from:'Absent réunion',to:'Présent réunion',note:null});save();closeSheet();render();toast('Noté : présent à la réunion')}break;
   case 'meetno':{const k=key(S.off),why=document.getElementById('mwhy').value.trim();DB.meet=DB.meet||{};DB.meet[k+'|'+S.user.n]={why,at:Date.now()};DB.hist.unshift({at:Date.now(),who:S.user.n,t:S.user.n,wk:k,s:MEET.day*2,from:'Présent réunion',to:'Absent réunion',note:why||null});save();closeSheet();render();toast('Pierre et Raphaël verront ton absence à la réunion')}break;
-  case 'dinfo':infoSheet(+b.dataset.t,+b.dataset.s,b.dataset.j==='1');break;
+  case 'dinfo':daySheet(+b.dataset.t,+b.dataset.s,b.dataset.j==='1');break;
   case 'fsedit':fsSheet(v);break;
   case 'hd':S.hd=+v;render();break;
   case 'hlate':S.hlate=!S.hlate;render();break;
   case 'jump':jumpSheet();break;
   case 'jtoday':S.off=0;closeSheet();render();break;
-  case 'cell':cellSheet(+b.dataset.t,+b.dataset.s,b.dataset.j==='1');break;
+  // Case remplie, ou ligne d'un collègue : on lit d'abord. Case vide à soi : on saisit directement
+  case 'cell':{const ti=+b.dataset.t,s=+b.dataset.s,t=TECHS()[ti];(week(S.off)[t][s]||!can(t)?daySheet:cellSheet)(ti,s,b.dataset.j==='1')}break;
+  // Vider depuis la fiche : deux appuis, et un double-clic ne compte pas pour une confirmation
+  case 'dclr':if(!b.dataset.ok){b.dataset.ok=1;b.dataset.p=performance.now();b.textContent='Confirmer : tout vider';b.classList.remove('ghost');b.classList.add('danger')}else if(performance.now()-(+b.dataset.p||0)>600){cur={off:S.off,t:TECHS()[+b.dataset.t],i:+b.dataset.i};also=new Set();pend=['',''];saveDay()}break;
+  case 'edit':cellSheet(+b.dataset.t,+b.dataset.s,b.dataset.j==='1');break;
   case 'scope':syncNote();scope=+v;if(scope===2&&pend[0]!==pend[1]){const x=pend[0]||pend[1];[0,1].forEach(h=>{if(pend[h]!==x&&pn[h]===on0[h])pn[h]=''});pend=[x,x]}paintSheet();break;
   case 'choose':pick(v);break;
   case 'plus':document.getElementById('plusbox').innerHTML=isAdmin()?`<div class="free" style="margin:4px 0 8px"><input id="free" type="text" placeholder="Nouveau site (ajouté à la liste)"><button type="button" class="btn" data-act="freeok">OK</button></div>`:`<p class="demo">Site absent de la liste ? Demande à Raphaël ou Pierre de l'ajouter.</p>`;{const f=document.getElementById('free');if(f)f.focus()}break;

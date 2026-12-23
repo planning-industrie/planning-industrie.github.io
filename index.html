@@ -209,6 +209,7 @@ details.grp summary{font-weight:700;cursor:pointer;min-height:36px;display:flex;
 .fsrow{background:var(--today);border-radius:12px;padding:8px 10px;margin:4px 0 8px}.lnk{border:0;background:none;color:var(--accent);font-weight:700;font-size:14px;min-height:36px}
 .plus{border:0;background:none;padding:0;min-height:44px}.plus .chip{width:auto;border:1.5px dashed var(--mute);box-shadow:none}
 .pend>*{position:relative}.pclr{position:absolute;top:4px;right:4px;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--panel);font-size:20px;line-height:1;color:var(--mute);padding:0}
+.pcut{display:flex;flex-direction:column;gap:5px}.pcut .chip{padding:6px 8px;font-size:14px}.pcut .hh{display:block;font-size:12px;font-weight:600;color:var(--mute);margin-bottom:1px}
 .pend small{font-size:12px;font-weight:700;color:var(--mute)}
 .free{display:flex;gap:8px}.free .btn{width:auto;margin:0;padding:0 18px}
 thead th{vertical-align:top}
@@ -414,13 +415,15 @@ async function pull(){
   catch(e){console.error(e);setNet(false,'Pas de connexion : le planning affiché n\'est peut-être pas à jour.');return false}}
 async function push(){
   if(!sb||!LOADED||!S.user)return;if(BUSY){PEND=true;return}BUSY=true;
-  try{const cur=toItems(),ups=[],dels=[],stamp=new Date().toISOString();
+  try{const snap=()=>JSON.parse(JSON.stringify(toItems())),cur=snap(),ups=[],dels=[],stamp=new Date().toISOString();
     for(const k in cur){const it=cur[k];if(SNAP[k]!==canon(it)&&canWrite(it))ups.push({key:k,kind:it.kind,owner:it.owner,val:it.val,updated_at:stamp,updated_by:S.user.n})}
     for(const k in SNAP)if(!cur[k]&&canWrite(SNAPI[k])&&(SNAPI[k].kind!=='hist'||isAdmin()))dels.push(k);
     const wk=[...ups.filter(u=>u.kind==='week').map(u=>u.key),...dels.filter(k=>SNAPI[k]&&SNAPI[k].kind==='week')];
     if(wk.length){const {data:srv,error:e1}=await sb.from('items').select('key,val').in('key',wk);if(e1)throw e1;
       const SV={};(srv||[]).forEach(r=>{if(wk.includes(r.key))SV[r.key]=r.val});
-      for(const key of wk){const loc=cur[key]?cur[key].val:null,m=mergeWeek(SNAPV[key],loc,SV[key]),p=key.split('|');
+      /* Relu après l'attente du réseau : une saisie faite entre-temps ne doit pas être écrasée */
+      const fresh=snap();
+      for(const key of wk){const loc=fresh[key]?fresh[key].val:null,m=mergeWeek(SNAPV[key],loc,SV[key]),p=key.split('|');
         applyWeek(p[1],p[2],m);const has=m.s.some(Boolean)||Object.keys(m.n).length;
         const ui=ups.findIndex(u=>u.key===key),di=dels.indexOf(key);if(ui>=0)ups.splice(ui,1);if(di>=0)dels.splice(di,1);
         if(has){cur[key]={kind:'week',owner:p[2],val:m};ups.push({key,kind:'week',owner:p[2],val:m,updated_at:stamp,updated_by:S.user.n})}
@@ -479,7 +482,10 @@ const halfOf=l=>l.a<750?0:1;
 function hrsRec(k,t,i){const r=(DB.hrs||{})[k+'|'+t+'|'+i];if(!r)return null;
   if(!r.L&&r.v){const S0=[480,540,600,660,780,840,900,960];r.L=[];for(let c=0;c<8;c++){const x=r.v[c];if(!x)continue;const a=S0[c],b=c===7?1005:a+60,p=r.L[r.L.length-1],nt=(r.n||[])[c]||'';if(p&&p.v===x&&p.b===a&&(!nt||!p.n||p.n===nt)){p.b=b;if(nt)p.n=nt}else r.L.push({a,b,v:x,n:nt})}delete r.v;delete r.n}
   return r}
-const hrsOf=(k,t,i)=>{const r=hrsRec(k,t,i),l=(DB.data[k]||{})[t];return r&&r.L&&r.L.length&&l&&l[i*2]===r.m[0]&&l[i*2+1]===r.m[1]?r.L:null};
+const hrsOf=(k,t,i)=>{const r=hrsRec(k,t,i),l=(DB.data[k]||{})[t];if(!r||!r.L||!l)return null;const L=r.L.filter(x=>l[i*2+halfOf(x)]===r.m[halfOf(x)]);return L.length?L:null};
+// Une seule demi-journée change : on retire seulement son découpage, l'autre moitié garde le sien
+function hrsDropHalf(k,t,i,h,val){const id=k+'|'+t+'|'+i;if(!DB.hrs||!DB.hrs[id])return;const r=hrsRec(k,t,i);if(!hrsOf(k,t,i)){delete DB.hrs[id];return}
+  r.L=r.L.filter(l=>halfOf(l)!==h);if(!r.L.length){delete DB.hrs[id];return}r.m=[...r.m];r.m[h]=val}
 const linesH=(L,h)=>L.filter(l=>halfOf(l)===h).sort((x,y)=>x.a-y.a);
 const isSplit=(L,h)=>linesH(L,h).length>1;
 const mainL=(L,h,def)=>{const d={};linesH(L,h).forEach(l=>{if(l.v)d[l.v]=(d[l.v]||0)+durL(l)});let b=def||'',m=0;Object.entries(d).forEach(([x,n])=>{if(n>m){b=x;m=n}});return b};
@@ -975,18 +981,21 @@ function sitePicker(cur,act,owner){
   return `${favRow}${fs.length?'<div class="hd" style="margin-top:6px">Tous les sites</div>':''}<div class="sites">${free.map(s=>o(s.n)).join('')}${plus}</div><div id="plusbox"></div>${groups.map(gr=>{const l=CONF.sites.filter(s=>s.g===gr).sort((a,b)=>a.n.localeCompare(b.n));return `<details class="grp"${l.some(s=>s.n===cur)?' open':''} style="background:#f1ebfd;border-color:#cdbbf0"><summary style="color:#3b2470">${esc(gr)} (${l.length})</summary><div class="sites">${l.map(s=>o(s.n)).join('')}</div></details>`}).join('')}`;
 }
 let pend=['',''],also=new Set();
+// cut0 : demi-journées découpées à l'ouverture de la saisie ; keep : celles dont on garde le découpage tant qu'aucun site n'est choisi
+let cut0=[null,null],keep=[false,false];
 let lastCell=null;
 function cellSheet(ti,s,j){lastCell=[ti,s,j];
   const t=TECHS()[ti],k=key(S.off),i=s>>1,line=week(S.off)[t];
   cur={off:S.off,t,i};pend=[line[i*2],line[i*2+1]];also=new Set();
   scope=(j||(!pend[0]&&!pend[1]))?2:(s&1);
   o0=[...pend];on0=[noteOf(k,t,i*2),noteOf(k,t,i*2+1)];pn=[...on0];nsh=-1;
+  {const c=hrsOf(k,t,i);cut0=[0,1].map(h=>{const L=c?linesH(c,h):[];return !L.length||(L.length===1&&!L[0].n&&durL(L[0])===HRS[h])?null:L});keep=cut0.map(Boolean)}
   const lm=lastMod(k,t,s);
   const head=`<h3>${esc(t)} · ${DAYS[i]} ${dm(dayDate(k,i))}</h3>`,hv=hrsOf(k,t,i);
   const rq=rfIn(k,t,i*2)||rfIn(k,t,i*2+1),ro=rfOut(k,t,i*2)||rfOut(k,t,i*2+1);
   const last=(rq?`<div class="notebox ${rq.status==='done'?'rfokbox':'rfbox'}">${esc(rfTxt(rq))}${rq.note?' · '+esc(rq.note):''}${isAdmin()&&rq.status==='open'?`<button class="btn" style="margin-top:10px;background:#e8771a" data-act="req" data-id="${rq.id}">Choisir qui envoyer</button>`:''}${isAdmin()&&rq.status==='done'?`<button class="btn ghost" style="margin-top:10px" data-act="req" data-id="${rq.id}">Modifier le renfort</button>`:''}${!isAdmin()&&rq.by===S.user.n?`<button class="btn ghost" style="margin-top:10px" data-act="rfcancel" data-id="${rq.id}">Annuler ma demande</button>`:''}</div>`:'')+(!ro&&(rfX(k,t,i*2)||rfX(k,t,i*2+1))?`<div class="notebox rfxbox">${esc(rfXTxt(rfX(k,t,i*2)||rfX(k,t,i*2+1)))}</div>`:'')+(ro?`<div class="notebox rfokbox">${esc(rfGo(ro))}${ro.note?'<br>'+esc(ro.note):''}${isAdmin()?`<button class="btn ghost" style="margin-top:10px" data-act="req" data-id="${ro.id}">Modifier le renfort</button>`:''}</div>`:'')+(lm?`<p class="last">Modifié par ${esc(lm.who)}, ${stamp(lm.at)}</p>`:'');
   const opt=x=>`<button type="button" class="opt" data-act="choose" data-v="${esc(x)}">${chip(x)}</button>`;
-  openSheet(head+last+(hv?`<div class="hbox"><div class="srow"><b>⏱ Découpé à l'heure</b><button type="button" class="lnk" data-act="hrs" data-t="${ti}" data-i="${i}">Modifier</button></div>${hrsHTML(hv)}<p class="demo" style="margin:4px 0 0">Si tu changes le matin ou l'après-midi ci-dessous, le découpage est retiré.</p></div>`:'')+`
+  openSheet(head+last+(hv?`<div class="hbox"><div class="srow"><b>⏱ Découpé à l'heure</b><button type="button" class="lnk" data-act="hrs" data-t="${ti}" data-i="${i}">Modifier</button></div>${hrsHTML(hv)}<p class="demo" style="margin:4px 0 0">Si tu changes le matin ou l'après-midi ci-dessous, seul le découpage de cette demi-journée est retiré.</p></div>`:'')+`
   <div class="seg" style="margin-top:10px">${['Matin','Après-midi','Journée'].map((l,x)=>`<button type="button" data-act="scope" data-v="${x}">${l}</button>`).join('')}</div>
   <div class="pend" id="pend"></div>
   ${hv?'':`<button type="button" class="btn ghost" style="margin:6px 0 8px;border:1.5px dashed var(--accent);color:var(--accent)" data-act="hrs" data-t="${ti}" data-i="${i}">⏱ Découper la journée à l'heure</button>`}
@@ -1046,11 +1055,12 @@ function saveHrs(){
 function fitTags(){document.querySelectorAll('#sheet .tags').forEach(el=>{let f=16;el.style.fontSize=f+'px';while(el.scrollWidth>el.clientWidth+1&&f>10){f-=.5;el.style.fontSize=f+'px'}})}
 function paintSheet(){syncNote();fitTags();
   sheet.querySelectorAll('[data-act=scope]').forEach(x=>x.classList.toggle('on',+x.dataset.v===scope));
-  const same=pend[0]===pend[1];
+  const kp=keep.some(Boolean),same=pend[0]===pend[1]&&!kp;
+  const cutH=h=>`<div class="pcut">${cut0[h].map(l=>`<div><span class="hh">${tm(l.a)}–${tm(l.b)}</span>${chip(l.v)}</div>`).join('')}</div>`;
   const clr=h=>`<button type="button" class="pclr" data-act="pclr" data-v="${h}" aria-label="Vider">×</button>`;
-  document.getElementById('pend').innerHTML=scope===2?`<div class="on full"><small>Journée</small>${same&&pend[0]?clr(2):''}${same?chip(pend[0],'Choisis ci-dessous'):'<span class="chip calm">Choisis ci-dessous</span>'}</div>`:
-    [0,1].map(h=>`<div role="button" tabindex="0" class="${scope===h?'on':''}" data-act="scope" data-v="${h}"><small>${h?'Après-midi':'Matin'}</small>${pend[h]?clr(h):''}${chip(pend[h],'Choisis ci-dessous')}</div>`).join('');
-  const curV=scope===2?(same?pend[0]:''):pend[scope];
+  document.getElementById('pend').innerHTML=scope===2?`<div class="on full"><small>Journée</small>${same&&pend[0]?clr(2):''}${same?chip(pend[0],'Choisis ci-dessous'):'<span class="chip calm">'+(kp?'Choisis un site pour remplacer le découpage':'Choisis ci-dessous')+'</span>'}</div>`:
+    [0,1].map(h=>`<div role="button" tabindex="0" class="${scope===h?'on':''}" data-act="scope" data-v="${h}"><small>${h?'Après-midi':'Matin'}</small>${pend[h]?clr(h):''}${keep[h]?cutH(h):chip(pend[h],'Choisis ci-dessous')}</div>`).join('');
+  const curV=scope===2?(same?pend[0]:''):keep[scope]?'':pend[scope];
   sheet.querySelectorAll('.opt').forEach(o=>o.classList.toggle('on',o.dataset.v===curV&&!!curV));
   showNote();
 }
@@ -1061,7 +1071,7 @@ function syncNote(){const ta=document.getElementById('note');if(!ta||nsh<0)retur
 function showNote(){const ta=document.getElementById('note');if(!ta)return;nsh=scope;const dif=scope===2&&pn[0]&&pn[1]&&pn[0]!==pn[1];const v=scope===2?(dif?'':pn[0]||pn[1]):pn[scope];ta.value=v;nshown=v.trim();ta.placeholder=dif?'Matin : '+pn[0]+' / Après-midi : '+pn[1]+' (écris ici pour remplacer les deux)':NPH;const l=document.getElementById('notel');if(l)l.innerHTML=(scope===2?'Détail de la journée':scope?"Détail de l'après-midi":'Détail du matin')+' <span class="hd">(facultatif)</span>'}
 function pick(v){syncNote();let cl=0;
   [0,1].forEach(h=>{if(scope!==2&&scope!==h)return;if(v===pend[h])return;if(v===o0[h]){if(!pn[h])pn[h]=on0[h]}else if(pn[h]&&pn[h]===on0[h]){pn[h]='';cl=1}});
-  if(scope===2)pend=[v,v];else pend[scope]=v;
+  if(scope===2){pend=[v,v];keep=[false,false]}else{pend[scope]=v;keep[scope]=false}
   paintSheet();if(cl)toast('Site changé : le détail a été vidé');
 }
 function saveDay(){
@@ -1069,9 +1079,9 @@ function saveDay(){
   pend.forEach(v=>{if(v&&!CODES[v]&&!siteOf(v))CONF.sites.push({n:v})});
   closeSheet();let changed=0;
   const days=[i,...[...also].sort()];const broken=[];
-  const m=watchGaps(()=>days.forEach(di=>[0,1].forEach(h=>{const s=di*2+h,val=pend[h],old=w[t][s],oldN=noteOf(k,t,s),nv0=val?(di===i||val!==old||pend[h]!==o0[h]||pn[h]!==on0[h]?pn[h]:oldN):'',nv=ABSC.includes(val)&&old!==val&&nv0===oldN?'':nv0;if(old===val&&oldN===nv)return;changed++;if(old!==val&&DB.hrs)delete DB.hrs[k+'|'+t+'|'+di];w[t][s]=val;setNote(k,t,s,nv);
+  const m=watchGaps(()=>days.forEach(di=>[0,1].forEach(h=>{const s=di*2+h,val=pend[h],old=w[t][s],oldN=noteOf(k,t,s),nv0=val?(di===i||val!==old||pend[h]!==o0[h]||pn[h]!==on0[h]?pn[h]:oldN):'',nv=ABSC.includes(val)&&old!==val&&nv0===oldN?'':nv0;const uc=di===i&&cut0[h]&&!keep[h]&&old===val;if(old===val&&oldN===nv&&!uc)return;changed++;if(old!==val||uc)hrsDropHalf(k,t,di,h,val);w[t][s]=val;setNote(k,t,s,nv);
     DB.reqs.forEach(r=>{if(r.status==='done'&&r.who===t&&r.wk===k&&r.slots.includes(s)&&val!==r.site&&!broken.includes(r)){broken.push(r)}});
-    DB.hist.unshift({at:Date.now(),who:S.user.n,t,wk:k,s,from:old,to:val,note:oldN===nv?null:nv})})));
+    DB.hist.unshift({at:Date.now(),who:S.user.n,t,wk:k,s,from:old,to:val,note:oldN===nv?(uc?"Découpage à l'heure retiré":null):nv})})));
   broken.forEach(r=>{r.status='open';delete r.who;DB.alerts.unshift({at:Date.now(),txt:`${t} n'est plus en renfort à ${r.site} (${reqWhen(r)}, demandé par ${short(r.by)}) : renfort à nouveau à pourvoir`,seen:false})});
   if(!changed)return;save();render();toast((days.length>1?`Enregistré sur ${days.length} jours`:'Enregistré')+(broken.length?' · le renfort à '+broken[0].site+' repasse à pourvoir':'')+(m?' · Pierre et Raphaël prévenus : '+m:''));
 }
@@ -1094,7 +1104,7 @@ function absSheet(){
     if((b-a)/864e5>120){toast('120 jours maximum à la fois');return}
     let n=0;const m=watchGaps(()=>{for(const d=new Date(a);d<=b;d.setDate(d.getDate()+1)){const i=(d.getDay()+6)%7;if(i>4)continue;
       const k=isoMon(d);if(ferie(k,i))continue;const w=week(k);
-      [0,1].forEach(h=>{if(+d===+a&&h<ha)return;if(+d===+b&&h>hb)return;if(w[t][i*2+h]!==code){w[t][i*2+h]=code;setNote(k,t,i*2+h,'');if(DB.hrs)delete DB.hrs[k+'|'+t+'|'+i];n++}})}});
+      [0,1].forEach(h=>{if(+d===+a&&h<ha)return;if(+d===+b&&h>hb)return;if(w[t][i*2+h]!==code){hrsDropHalf(k,t,i,h,code);w[t][i*2+h]=code;setNote(k,t,i*2+h,'');n++}})}});
     const f=x=>x.toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
     if(n)DB.hist.unshift({at:Date.now(),who:S.user.n,t,kind:'abs',code,n,range:`${f(a)} ${ha?'après-midi':'matin'} → ${f(b)} ${hb?'après-midi':'midi'}`});
     save();closeSheet();render();toast(m?'Enregistré · Pierre et Raphaël prévenus : '+m:n?`${n} demi-journée${n>1?'s':''} en ${CODES[code].l}`:'Déjà posé')};
@@ -1318,13 +1328,13 @@ document.addEventListener('click',e=>{
   // Case remplie, ou ligne d'un collègue : on lit d'abord. Case vide à soi : on saisit directement
   case 'cell':{const ti=+b.dataset.t,s=+b.dataset.s,t=TECHS()[ti];(week(S.off)[t][s]||!can(t)?daySheet:cellSheet)(ti,s,b.dataset.j==='1')}break;
   // Vider depuis la fiche : deux appuis, et un double-clic ne compte pas pour une confirmation
-  case 'dclr':if(!b.dataset.ok){b.dataset.ok=1;b.dataset.p=performance.now();b.textContent='Confirmer : tout vider';b.classList.remove('ghost');b.classList.add('danger')}else if(performance.now()-(+b.dataset.p||0)>600){cur={off:S.off,t:TECHS()[+b.dataset.t],i:+b.dataset.i};also=new Set();pend=['',''];saveDay()}break;
+  case 'dclr':if(!b.dataset.ok){b.dataset.ok=1;b.dataset.p=performance.now();b.textContent='Confirmer : tout vider';b.classList.remove('ghost');b.classList.add('danger')}else if(performance.now()-(+b.dataset.p||0)>600){cur={off:S.off,t:TECHS()[+b.dataset.t],i:+b.dataset.i};also=new Set();pend=['',''];cut0=[null,null];saveDay()}break;
   case 'edit':cellSheet(+b.dataset.t,+b.dataset.s,b.dataset.j==='1');break;
-  case 'scope':syncNote();scope=+v;if(scope===2&&pend[0]!==pend[1]){const x=pend[0]||pend[1];[0,1].forEach(h=>{if(pend[h]!==x&&pn[h]===on0[h])pn[h]=''});pend=[x,x]}paintSheet();break;
+  case 'scope':syncNote();scope=+v;if(scope===2&&pend[0]!==pend[1]&&!keep.some(Boolean)){const x=pend[0]||pend[1];[0,1].forEach(h=>{if(pend[h]!==x&&pn[h]===on0[h])pn[h]=''});pend=[x,x]}paintSheet();break;
   case 'choose':pick(v);break;
   case 'plus':document.getElementById('plusbox').innerHTML=isAdmin()?`<div class="free" style="margin:4px 0 8px"><input id="free" type="text" placeholder="Nouveau site (ajouté à la liste)"><button type="button" class="btn" data-act="freeok">OK</button></div>`:`<p class="demo">Site absent de la liste ? Demande à Raphaël ou Pierre de l'ajouter.</p>`;{const f=document.getElementById('free');if(f)f.focus()}break;
   case 'also':{const d=+v;also.has(d)?also.delete(d):also.add(d);b.classList.toggle('on',also.has(d))}break;
-  case 'pclr':if(+v===2)pend=['',''];else{pend[+v]='';scope=+v}paintSheet();break;
+  case 'pclr':if(+v===2){pend=['',''];keep=[false,false]}else{pend[+v]='';keep[+v]=false;scope=+v}paintSheet();break;
   case 'freeok':{const x=document.getElementById('free').value.trim();if(x){document.getElementById('free').value='';if(document.getElementById('hlist')){const l=hcur.L[hopen];if(l){l.v=x;hopen=-1;paintHrs()}}else pick(x)}}break;
   case 'rsite':sel=v;sheet.querySelectorAll('.opt').forEach(o=>o.classList.toggle('on',o===b));break;
   case 'kbok':{const ta=document.getElementById('note');if(ta)ta.blur()}break;
